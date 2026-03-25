@@ -1,0 +1,32 @@
+services:
+
+  # ── Redis ───────────────────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      # Expose to the host so the test script can connect directly
+      # (used in Cycle 3 to override the TTL via the Redis client).
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+  # ── FastAPI application ─────────────────────────────────────────────────────
+  api:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      REDIS_URL: "redis://redis:6379"
+      # Override with a strong random value in production:
+      #   SECRET_KEY: $(openssl rand -hex 32)
+      SECRET_KEY: "game-session-secret-key-CHANGE-in-production-min32ch!"
+      SESSION_TTL: "3600"
+    depends_on:
+      redis:
+        condition: service_healthy
